@@ -1,0 +1,16 @@
+{
+  "chains": [
+    {
+      "chain": "base", "chain_id": 8453, "rpc": "https://mainnet.base.org",
+      "asset": "USDC", "token": "0x0000000000000000000000000000000000000000",
+      "factory": "0x0000000000000000000000000000000000000000", "from_block": 0, "log_chunk": 10000,
+      "block": "finalized"
+    },
+    {
+      "chain": "bnb", "chain_id": 56, "rpc": "https://bsc-dataseed.bnbchain.org",
+      "asset": "BNB", "token": "native",
+      "factory": "0x0000000000000000000000000000000000000000", "from_block": 0,
+      "block": "finalized"
+    }
+  ]
+}
