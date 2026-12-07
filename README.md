@@ -179,7 +179,7 @@ const i = checkInclusion(proofJsonText, inclusionJsonText);
 ```
 
 `dist-web/` holds a built bundle and the sample proofs, ready to serve (`scripts/dist-web.sh` rebuilds it). The
-WASM file is 600 KB (225 KB gzipped).
+WASM file is 603 KB (227 KB gzipped).
 
 ## Measured
 
