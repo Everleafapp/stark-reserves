@@ -118,6 +118,10 @@ pub struct VaultChain {
     pub token: String,
     /// Block the vault balances were read at.
     pub block: u64,
+    /// Hash of that block ("0x" + 64 hex). Anchors the snapshot to one exact chain state: the statement hash
+    /// covers it, so a proof cannot be moved to another block or a reorged one. Optional for older inputs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_hash: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -363,6 +367,9 @@ pub struct FloatWallet {
     pub token: String,
     pub wallet: String,
     pub block: u64,
+    /// Hash of `block` ("0x" + 64 hex), optional; see VaultChain::block_hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_hash: Option<String>,
     pub decimals: u32,
     pub amount_raw: String,
 }
@@ -388,6 +395,9 @@ pub struct ChainTotal {
     pub asset: String,
     pub token: String,
     pub block: u64,
+    /// Hash of `block` ("0x" + 64 hex), optional; see VaultChain::block_hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_hash: Option<String>,
     /// Sum of the vault balances on this chain, integer units of 10^-6 `asset`.
     pub total_units: String,
 }
@@ -446,6 +456,7 @@ pub fn vault_statement(
             asset: c.asset.clone(),
             token: c.token.clone(),
             block: c.block,
+            block_hash: c.block_hash.clone(),
             total_units: t.to_string(),
         })
         .collect();
@@ -472,6 +483,7 @@ pub fn public_inputs(stmt_hash: [u8; 32], v: &Value) -> Result<TreePublicInputs,
             let s: CardStatement = serde_json::from_value(v.clone())
                 .map_err(|e| format!("bad card-float statement: {e}"))?;
             check_common(s.version, s.unit_decimals, &s.tree)?;
+            check_block_hash(s.float.block_hash.as_deref())?;
             let bound = raw_to_units_down(&s.float.amount_raw, s.float.decimals)?;
             if bound > MAX_BOUND {
                 return Err(format!("float balance above {MAX_BOUND} units"));
@@ -493,6 +505,9 @@ pub fn public_inputs(stmt_hash: [u8; 32], v: &Value) -> Result<TreePublicInputs,
             if s.chains.is_empty() || s.chains.len() > MAX_SLOTS {
                 return Err(format!("need 1..={MAX_SLOTS} chains"));
             }
+            for c in &s.chains {
+                check_block_hash(c.block_hash.as_deref())?;
+            }
             let totals = s
                 .chains
                 .iter()
@@ -513,6 +528,15 @@ pub fn public_inputs(stmt_hash: [u8; 32], v: &Value) -> Result<TreePublicInputs,
             })
         }
         k => Err(format!("not a tree statement: kind '{k}'")),
+    }
+}
+
+/// A block hash, when given, must be "0x" + 64 hex digits.
+pub fn check_block_hash(h: Option<&str>) -> Result<(), String> {
+    match h {
+        None => Ok(()),
+        Some(h) if h.len() == 66 && h.starts_with("0x") && h[2..].bytes().all(|b| b.is_ascii_hexdigit()) => Ok(()),
+        Some(h) => Err(format!("block_hash '{h}' is not 0x + 64 hex digits")),
     }
 }
 

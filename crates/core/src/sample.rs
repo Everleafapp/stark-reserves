@@ -143,6 +143,7 @@ pub fn float_wallet(units: u64) -> FloatWallet {
         token: "sample-usdc".into(),
         wallet: "sample-float-wallet".into(),
         block: 39_000_000,
+        block_hash: None,
         decimals: 6,
         amount_raw: units.to_string(),
     }
@@ -160,6 +161,7 @@ pub fn vault_balances(per_chain: usize, seed: u64) -> VaultBalances {
             asset: "USDC".into(),
             token: "sample-usdc".into(),
             block: 1_000_000 + rng.below(1_000_000),
+            block_hash: None,
         })
         .collect();
     let mut vaults = Vec::new();
