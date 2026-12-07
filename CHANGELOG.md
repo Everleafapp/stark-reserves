@@ -16,6 +16,12 @@
 - Proofs are about twice as large (reserves 36 KB, card float depth 12 219 KB) and proving takes about 1.3–1.6× as
   long; measured numbers in the README. Sample proofs and `dist-web/` rebuilt.
 
+### Build
+
+- `wasm/build.sh` remaps the cargo and checkout paths. The 0.1.0 bundle carried the build machine's file paths in
+  its panic messages; the 0.2.0 bundle carries none, and two checkouts build the same bytes.
+- Clippy is clean with `-D warnings` and runs in the CI file.
+
 ## 0.1.0
 
 First public version.
