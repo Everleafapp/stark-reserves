@@ -2,6 +2,7 @@ stark-reserves: STARK proofs of reserves, card float and vault totals (beta, not
 
 Usage:
   stark-reserves verify --proof proof.json [--statement statement.json]      any kind
+                        [--allow-legacy-v1]   also accept version-1 proofs (below 100 proven bits)
 
   stark-reserves reserves prove  --input statement.json --out proof.json
   stark-reserves reserves sample --out statement.json [--spokes 10] [--seed 1] [--short-by 0]

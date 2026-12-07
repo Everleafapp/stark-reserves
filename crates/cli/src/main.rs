@@ -17,7 +17,7 @@ struct Args {
     switches: Vec<String>,
 }
 
-const SWITCHES: [&str; 1] = ["sample"];
+const SWITCHES: [&str; 2] = ["sample", "allow-legacy-v1"];
 
 impl Args {
     fn parse(rest: &[String]) -> Args {
@@ -120,7 +120,8 @@ fn verify_cmd(a: &Args) {
     let proof = read(a.req("proof"));
     let stmt = a.get("statement").map(read);
     let t = Instant::now();
-    let r = core::verify_json(&proof, stmt.as_deref());
+    let opts = core::VerifyOptions { allow_legacy_v1: a.has("allow-legacy-v1") };
+    let r = core::verify_json_with(&proof, stmt.as_deref(), opts);
     let ms = t.elapsed().as_secs_f64() * 1000.0;
     println!("{}", serde_json::to_string_pretty(&r).unwrap());
     eprintln!("verified in {ms:.1} ms");
@@ -133,8 +134,8 @@ fn prove_tree_cmd(tf: &tree::TreeFile, st: &Value, out: &str) {
     let s = t.elapsed().as_secs_f64();
     write_json(out, &pf);
     eprintln!(
-        "{} proof: {} bytes, trace {}x{}, {} bits conjectured, proved in {s:.2} s -> {out}",
-        pf.kind, pf.proof_bytes, pf.trace.width, pf.trace.length, pf.security.conjectured_bits
+        "{} proof: {} bytes, trace {}x{}, {} bits proven security, proved in {s:.2} s -> {out}",
+        pf.kind, pf.proof_bytes, pf.trace.width, pf.trace.length, pf.security.proven_bits
     );
 }
 
@@ -195,7 +196,10 @@ fn main() {
             let pf = core::prove_reserves(&st).unwrap_or_else(|e| fail(e));
             let s = t.elapsed().as_secs_f64();
             write_json(a.req("out"), &pf);
-            eprintln!("reserves proof: {} bytes, proved in {s:.2} s", pf.proof_bytes);
+            eprintln!(
+                "reserves proof: {} bytes, {} bits proven security, proved in {s:.2} s",
+                pf.proof_bytes, pf.security.proven_bits
+            );
         }
         ("reserves", "sample") => {
             let st = sample::reserves_statement(
