@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/cli", "wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Everleaf <leaf@everleaf-app.xyz>"]
+repository = "https://github.com/Everleafapp/stark-reserves"
+
+[workspace.dependencies]
+winter-air = { version = "=0.13.1", default-features = false }
+winter-crypto = { version = "=0.13.1", default-features = false }
+winter-math = { version = "=0.13.1", default-features = false }
+winter-utils = { version = "=0.13.1", default-features = false }
+winter-verifier = { version = "=0.13.1", default-features = false }
+winter-prover = { version = "=0.13.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+hex = "0.4"
+blake3 = { version = "1.8", default-features = false }
+
+# Winterfell's debug build insists that every constraint has exactly the declared degree,
+# which is not true for structured traces (bit columns, flag columns). Declared degrees here
+# are upper bounds, which is what soundness needs, so the check is switched off.
+[profile.dev.package.winter-prover]
+debug-assertions = false
+opt-level = 3
+[profile.dev.package."*"]
+opt-level = 3
+[profile.test]
+opt-level = 1
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+# Small build for the browser verifier: wasm-pack build --profile wasm
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
