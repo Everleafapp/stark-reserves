@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { initSync, verify, verifyToString, checkInclusion, version } from "../pkg/stark_reserves_wasm.js";
+import { initSync, verify, verifyLegacy, verifyToString, checkInclusion, version } from "../pkg/stark_reserves_wasm.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -30,6 +30,9 @@ for (const kind of kinds) {
     assert.equal(r.kind, kind);
     assert.equal(r.sample, true);
     assert.ok(r.security_bits >= 100);
+    assert.equal(r.proven_bits, r.security_bits);
+    assert.equal(r.format_version, 2);
+    assert.equal(r.legacy, false);
     console.log(`  ${kind}: verified in ${ms.toFixed(1)} ms (wasm, node ${process.version})`);
     assert.equal(verify(proof, stmt).ok, true);
     assert.equal(JSON.parse(verifyToString(proof, stmt)).ok, true);
@@ -78,3 +81,16 @@ test("garbage input gives a reason, not a crash", () => {
   assert.equal(verify("{", "").ok, false);
   assert.equal(checkInclusion("{}", "{").ok, false);
 });
+
+for (const kind of kinds) {
+  test(`${kind}: legacy version-1 proof is refused, and verifies only through verifyLegacy`, () => {
+    const old = read(`crates/core/tests/fixtures/v1/${kind}.sample.proof.json`);
+    const r = verify(old, "");
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /legacy version-1/);
+    const l = verifyLegacy(old, "");
+    assert.equal(l.ok, true, l.reason);
+    assert.equal(l.legacy, true);
+    assert.ok(l.proven_bits < 100);
+  });
+}

@@ -93,7 +93,7 @@
     const rows = [
       ["Result", r.reason],
       r.kind && ["Kind", r.kind],
-      r.security_bits && ["Security", `${r.security_bits} bits (conjectured)`],
+      r.proven_bits && ["Security", `${r.proven_bits} bits proven${r.legacy ? " (legacy version-1 proof, below the 100-bit floor)" : ""}`],
       r.sample && ["Data", "SAMPLE: made-up numbers"],
       r.statement_hash && ["Statement hash", r.statement_hash],
       ["Time", `${ms} ms`],
