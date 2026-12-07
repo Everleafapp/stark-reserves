@@ -1,0 +1,51 @@
+# Copy to .github/workflows/ci.yml to enable.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: cargo test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release
+      - name: Tests (AIRs, cheating provers, binding, constraint coverage)
+        run: cargo test --release
+      - name: Sample proofs still verify
+        run: for f in examples/*.proof.json; do ./target/release/stark-reserves verify --proof "$f"; done
+
+  wasm:
+    name: wasm verifier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --locked
+      - name: Build
+        run: ./wasm/build.sh
+      - name: Node tests
+        run: node --test wasm/test/verify.test.mjs
+
+  builder:
+    name: statement builder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test builder/test/builder.test.mjs
