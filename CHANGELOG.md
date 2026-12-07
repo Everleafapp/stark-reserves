@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `builder/vaults-input.mjs`: builds `vaults.json` from public chain state (vaults from the factory's
+  `VaultCreated` logs, ERC-20 or native balances read at one fixed block, rounded down to 6 decimals).
+  Only an example config ships; real snapshots are not committed.
+- Statement anchoring: vault-totals `chains[]` and the card `float` take an optional `block_hash` (reserves spokes
+  already had one); malformed hashes are refused. The statement hash, and so the proof, covers it.
+- `builder/check-anchors.mjs`: re-reads each anchored block from its chain and reports matches and mismatches.
+
 ## 0.2.0 (2026-12-07)
 
 ### Security

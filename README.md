@@ -131,7 +131,8 @@ $B card statement  --tree tree.private.json --float float.json --out statement.j
 $B card prove      --tree tree.private.json --statement statement.json --out proof.json
 $B inclusion make  --tree tree.private.json --id <user id> --out inclusion.json    # one per user
 
-# vault totals
+# vault totals (vaults.json from public chain state: factory logs + balances at one block)
+node builder/vaults-input.mjs --config builder/vaults.example.json --out vaults.json
 $B vaults tree      --vaults vaults.json --out tree.private.json
 $B vaults statement --tree tree.private.json --out statement.json
 $B vaults prove     --tree tree.private.json --statement statement.json --out proof.json
@@ -139,11 +140,26 @@ $B vaults prove     --tree tree.private.json --statement statement.json --out pr
 # anyone
 $B verify          --proof proof.json [--statement statement.json]
 $B inclusion check --proof proof.json --inclusion inclusion.json
+node builder/check-anchors.mjs --proof proof.json --rpc base=<URL>     # block hashes still on the chain?
 
 $B sample --out-dir examples        # regenerates the three sample proofs
 ```
 
 Salts come from the operating system's random source. Every format is in [FORMAT.md](FORMAT.md).
+
+### Real vault totals and anchored statements
+
+`builder/vaults-input.mjs` turns public chain state into `vaults.json`: per chain it fixes one block (number and
+hash), lists the vaults from the factory's `VaultCreated` logs, and reads each vault's balance of the chain's asset at
+that block (rounded down to 6 decimals; the raw amount is kept beside it). Vault balances are public, so anyone can
+redo the reads. The repository ships only `vaults.example.json` (placeholder addresses); real snapshots and their
+proofs are published with the website, not committed here.
+
+Every EVM read in a statement now carries the block hash next to the block number (`spokes[].block_hash`,
+`chains[].block_hash`, `float.block_hash`). The statement hash covers it and the proof is bound to the statement
+hash, so a proof names one exact chain state and cannot be moved to another block or a reorged one.
+`builder/check-anchors.mjs` asks each chain for the block at that number and compares hashes. The Solana hub read in
+`reserves` is anchored by its finalized slot only (Solana RPC cannot read an account at a past slot).
 
 ### In the browser
 
@@ -194,7 +210,7 @@ vault totals 10.5 ms per verify. The tree AIR allows depth up to 14 (16,383 acco
 ```sh
 cargo test                                        # AIRs, cheating provers, binding, constraint coverage
 node --test wasm/test/verify.test.mjs             # WASM verifier (build it first)
-node --test builder/test/builder.test.mjs         # chain reads against a fake RPC
+node --test builder/test/builder.test.mjs builder/test/vaults.test.mjs   # chain reads against fake RPCs
 ```
 
 Among them: a prover that skips the checks and tries to prove short reserves, a short float, a "negative"
@@ -208,7 +224,7 @@ changing any single constrained cell of a valid trace violates at least one cons
 crates/core     AIRs, provers, verifiers, formats, trees (library: stark-reserves-core)
 crates/cli      stark-reserves command-line tool, benchmark
 wasm            browser verifier (wasm-bindgen), verify.html demo, Node tests
-builder         reserves statement builder (EVM + Solana RPC reads)
+builder         statement builders (reserves, vault totals) and the block-hash anchor check
 examples        sample proofs and inclusion files (SAMPLE data)
 dist-web        built browser bundle + sample proofs, for websites
 ci              CI workflow (copy to .github/workflows/ to enable)

@@ -156,6 +156,7 @@ units must be < 2^56. No total is published.
   "unit_decimals": 6,
   "chains": [                              // chain slot = position in this list, 1..16 entries
     { "chain": "base", "chain_id": 8453, "asset": "USDC", "token": "0x…", "block": 1984487,
+      "block_hash": "0x…",                 // optional: hash of `block` (0x + 64 hex), see "Anchoring"
       "total_units": "1248535000" }        // sum of the vault balances on this chain, 6 decimals
   ],
   "tree": { "root": "b602…0a3a", "depth": 6 },
@@ -165,6 +166,13 @@ units must be < 2^56. No total is published.
 ```
 
 Proven: for every slot c, the sum of the balances of the leaves with chain slot c equals `chains[c].total_units`.
+
+### Anchoring
+
+`spokes[].block_hash` (reserves), `chains[].block_hash` (vault totals) and `float.block_hash` (card float) are
+optional and, when present, must be `0x` followed by 64 hex digits. They are part of the statement, so the statement
+hash, and with it the proof, is bound to that exact block. `builder/check-anchors.mjs` re-reads the hashes from the
+chains. Statements without them still verify; they are only anchored by block number.
 
 ### Public inputs of the tree AIR
 
@@ -218,8 +226,11 @@ The operator's record of every leaf. Never publish it: it holds every balance an
 
 ```json
 { "version": 1,
-  "chains": [ { "chain": "base", "chain_id": 8453, "asset": "USDC", "token": "0x…", "block": 1 } ],
-  "vaults": [ { "chain": "base", "id": "0x…", "balance": "250" } ] }
+  "chains": [ { "chain": "base", "chain_id": 8453, "asset": "USDC", "token": "0x…", "block": 1, "block_hash": "0x…" } ],
+  "vaults": [ { "chain": "base", "id": "0x…", "balance": "250", "raw": "250000000", "decimals": 6 } ] }
 ```
+
+`builder/vaults-input.mjs` writes this file from chain reads; `raw` and `decimals` (the unrounded balance) are
+informational and ignored by the CLI.
 
 `float.json`: the `float` object of the card statement.
