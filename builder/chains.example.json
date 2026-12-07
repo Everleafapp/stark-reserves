@@ -1,0 +1,17 @@
+{
+  "token": "LEAF",
+  "hub": {
+    "chain": "solana",
+    "cluster": "mainnet-beta",
+    "rpc": "https://api.mainnet-beta.solana.com",
+    "mint": "REPLACE_WITH_LEAF_MINT",
+    "custody": "REPLACE_WITH_NTT_CUSTODY_TOKEN_ACCOUNT"
+  },
+  "spokes": [
+    { "chain": "base", "chain_id": 8453, "rpc": "https://mainnet.base.org", "token": "0x0000000000000000000000000000000000000000", "block": "finalized" },
+    { "chain": "ethereum", "chain_id": 1, "rpc": "https://ethereum-rpc.publicnode.com", "token": "0x0000000000000000000000000000000000000000", "block": "finalized" },
+    { "chain": "arbitrum", "chain_id": 42161, "rpc": "https://arb1.arbitrum.io/rpc", "token": "0x0000000000000000000000000000000000000000", "block": "finalized" },
+    { "chain": "avalanche", "chain_id": 43114, "rpc": "https://api.avax.network/ext/bc/C/rpc", "token": "0x0000000000000000000000000000000000000000", "block": "finalized" },
+    { "chain": "bnb", "chain_id": 56, "rpc": "https://bsc-dataseed.bnbchain.org", "token": "0x0000000000000000000000000000000000000000", "block": "finalized" }
+  ]
+}
