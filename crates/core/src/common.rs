@@ -3,11 +3,22 @@
 use serde_json::Value;
 use winter_air::{BatchingMethod, FieldExtension, ProofOptions};
 
-/// The verifier refuses any proof whose conjectured security is below this many bits.
-pub const MIN_CONJECTURED_SECURITY: u32 = 100;
+/// The verifier refuses any version-2 proof whose **proven** security is below this many bits.
+///
+/// Proven security is Winterfell's round-by-round soundness bound from proven theorems
+/// (ePrint 2024/1553, Theorems 2 and 3, which rest on the Johnson-bound proximity results).
+/// It does not rely on the "up to capacity" FRI proximity-gap conjecture, which was disproved
+/// in 2025 (ePrint 2025/2010, 2025/2046; see also 2026/782).
+pub const MIN_PROVEN_SECURITY: u32 = 100;
 
-/// Number of FRI queries. Each query adds log2(blowup) = 3 bits of conjectured security.
-pub const NUM_QUERIES: usize = 32;
+/// Version-1 proofs (32 queries) were gated on conjectured security. They are only accepted
+/// when the caller asks for legacy verification, and then against this conjectured floor.
+pub const LEGACY_MIN_CONJECTURED_SECURITY: u32 = 100;
+
+/// Number of FRI queries. With blowup 8, each query adds about 1.5 bits of proven security in
+/// the list-decoding regime (sqrt(rate) per query), so 64 queries plus grinding give about
+/// 110 proven bits. Version 1 used 32 queries (63 proven bits).
+pub const NUM_QUERIES: usize = 64;
 /// Low-degree extension blowup. Must be >= the constraint degree bound (7 for the
 /// tree AIR, which contains Rescue S-boxes of degree 7).
 pub const BLOWUP: usize = 8;
@@ -58,9 +69,9 @@ fn sort_value(v: &Value) -> Value {
 
 fn check_no_floats(v: &Value) -> Result<(), String> {
     match v {
-        Value::Number(n) if !(n.is_u64() || n.is_i64()) => {
-            Err(format!("statement contains a non-integer number ({n}); use a string"))
-        }
+        Value::Number(n) if !(n.is_u64() || n.is_i64()) => Err(format!(
+            "statement contains a non-integer number ({n}); use a string"
+        )),
         Value::Array(a) => a.iter().try_for_each(check_no_floats),
         Value::Object(m) => m.values().try_for_each(check_no_floats),
         _ => Ok(()),
@@ -142,7 +153,10 @@ mod tests {
     #[test]
     fn canonical_sorts_and_rejects_floats() {
         let v: Value = serde_json::from_str(r#"{"b":1,"a":{"d":"x","c":[2,1]}}"#).unwrap();
-        assert_eq!(canonical_json(&v).unwrap(), r#"{"a":{"c":[2,1],"d":"x"},"b":1}"#);
+        assert_eq!(
+            canonical_json(&v).unwrap(),
+            r#"{"a":{"c":[2,1],"d":"x"},"b":1}"#
+        );
         let f: Value = serde_json::from_str(r#"{"a":1.5}"#).unwrap();
         assert!(canonical_json(&f).is_err());
     }

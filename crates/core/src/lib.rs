@@ -24,14 +24,14 @@ use winter_crypto::{hashers::Blake3_256, DefaultRandomCoin, MerkleTree};
 use winter_math::fields::{f128, f64};
 use winter_verifier::AcceptableOptions;
 
-use common::{statement_hash, MIN_CONJECTURED_SECURITY};
-use format::{ProofFile, FORMAT_NAME, FORMAT_VERSION};
+use common::{statement_hash, LEGACY_MIN_CONJECTURED_SECURITY, MIN_PROVEN_SECURITY};
+use format::{ProofFile, FORMAT_NAME, FORMAT_VERSION, LEGACY_FORMAT_VERSION};
 #[cfg(feature = "prover")]
 use format::{Security, TraceShape, PROVER_NAME};
 
 pub const SCHEME: &str = "STARK (Winterfell 0.13.1: FRI + DEEP-ALI, Fiat-Shamir), no trusted setup";
 pub const HASH: &str = "BLAKE3-256";
-pub const FIELD_RESERVES: &str = "f128: p = 2^128 - 45*2^40 + 1, no extension";
+pub const FIELD_RESERVES: &str = "f128: p = 2^128 - 45*2^40 + 1, quadratic extension";
 pub const FIELD_TREE: &str = "f64 (Goldilocks): p = 2^64 - 2^32 + 1, cubic extension";
 
 type H128 = Blake3_256<f128::BaseElement>;
@@ -40,9 +40,12 @@ type H64 = Blake3_256<f64::BaseElement>;
 #[cfg(feature = "prover")]
 fn security_of<H: winter_crypto::Hasher>(proof: &Proof) -> Security {
     let o = proof.options();
+    let p = proof.proven_security::<H>();
     Security {
+        proven_bits: p.ldr_bits().max(p.udr_bits()),
+        proven_ldr_bits: p.ldr_bits(),
+        proven_udr_bits: p.udr_bits(),
         conjectured_bits: proof.conjectured_security::<H>().bits(),
-        proven_bits: proof.proven_security::<H>().ldr_bits(),
         queries: o.num_queries(),
         blowup: o.blowup_factor(),
         grinding_bits: o.grinding_factor(),
@@ -80,8 +83,10 @@ pub fn prove_reserves_unchecked(statement: &Value) -> Result<ProofFile, String> 
     let pi = reserves::public_inputs(h, &vals);
     let trace = reserves::prover::build_trace(vals.hub, &vals.spokes);
     let prover =
-        reserves::prover::ReservesProver::new(common::proof_options(FieldExtension::None), pi);
-    let proof = prover.prove(trace).map_err(|e| format!("prover error: {e}"))?;
+        reserves::prover::ReservesProver::new(common::proof_options(FieldExtension::Quadratic), pi);
+    let proof = prover
+        .prove(trace)
+        .map_err(|e| format!("prover error: {e}"))?;
     Ok(wrap::<H128>(
         "reserves",
         FIELD_RESERVES,
@@ -122,7 +127,10 @@ pub fn prove_tree(tf: &tree::TreeFile, statement: &Value) -> Result<ProofFile, S
 /// Proves from raw leaves without any check. Only for tests that show a cheating prover fails.
 #[cfg(feature = "prover")]
 #[doc(hidden)]
-pub fn prove_tree_unchecked(leaves: &[rescue::Leaf], statement: &Value) -> Result<ProofFile, String> {
+pub fn prove_tree_unchecked(
+    leaves: &[rescue::Leaf],
+    statement: &Value,
+) -> Result<ProofFile, String> {
     use winter_prover::Prover;
     let h = statement_hash(statement)?;
     let pi = tree::public_inputs(h, statement)?;
@@ -130,8 +138,12 @@ pub fn prove_tree_unchecked(leaves: &[rescue::Leaf], statement: &Value) -> Resul
     let pub_json = tree::public_json(&pi);
     let kind = statement["kind"].as_str().unwrap_or("").to_string();
     let prover = tree::prover::TreeProver::new(common::proof_options(FieldExtension::Cubic), pi);
-    let proof = prover.prove(trace).map_err(|e| format!("prover error: {e}"))?;
-    Ok(wrap::<H64>(&kind, FIELD_TREE, proof, statement, h, pub_json))
+    let proof = prover
+        .prove(trace)
+        .map_err(|e| format!("prover error: {e}"))?;
+    Ok(wrap::<H64>(
+        &kind, FIELD_TREE, proof, statement, h, pub_json,
+    ))
 }
 
 #[cfg(feature = "prover")]
@@ -158,7 +170,10 @@ fn wrap<H: winter_crypto::Hasher>(
         public_inputs,
         proof_bytes: bytes.len(),
         proof: B64.encode(&bytes),
-        trace: TraceShape { width: ti.main_trace_width(), length: ti.length() },
+        trace: TraceShape {
+            width: ti.main_trace_width(),
+            length: ti.length(),
+        },
         created_at: common::now_iso(),
         prover: PROVER_NAME.into(),
     }
@@ -176,8 +191,22 @@ pub struct VerifyReport {
     pub kind: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub statement_hash: Option<String>,
+    /// Proven security of the proof in bits, recomputed from the parameters inside the proof
+    /// bytes (never read from the descriptive `security` block).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub security_bits: Option<u32>,
+    /// Same as `security_bits`, under an explicit name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proven_bits: Option<u32>,
+    /// Informational only: Winterfell's conjectured estimate. Not a security claim.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conjectured_bits: Option<u32>,
+    /// proof.json format version of the checked file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format_version: Option<u32>,
+    /// true when a legacy version-1 proof was accepted because the caller asked for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub legacy: Option<bool>,
     /// true when the statement says its numbers are sample data.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sample: Option<bool>,
@@ -191,14 +220,43 @@ impl VerifyReport {
             kind: None,
             statement_hash: None,
             security_bits: None,
+            proven_bits: None,
+            conjectured_bits: None,
+            format_version: None,
+            legacy: None,
             sample: None,
         }
     }
 }
 
+/// Verifier settings.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct VerifyOptions {
+    /// Accept version-1 proofs (32 queries, about 63 proven bits), gated on their conjectured
+    /// level as they were made. Off by default: such a proof does not meet the 100 proven-bit
+    /// floor, and the report says so.
+    pub allow_legacy_v1: bool,
+}
+
+/// Security of a checked proof, recomputed from the proof bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bits {
+    pub proven: u32,
+    pub conjectured: u32,
+}
+
 /// Verifies a proof.json. `statement_json`: the statement to check against; if None or empty,
 /// the statement embedded in the proof file is used (its hash is still checked).
 pub fn verify_json(proof_json: &str, statement_json: Option<&str>) -> VerifyReport {
+    verify_json_with(proof_json, statement_json, VerifyOptions::default())
+}
+
+/// `verify_json` with explicit options.
+pub fn verify_json_with(
+    proof_json: &str,
+    statement_json: Option<&str>,
+    opts: VerifyOptions,
+) -> VerifyReport {
     let pf: ProofFile = match serde_json::from_str(proof_json) {
         Ok(p) => p,
         Err(e) => return VerifyReport::fail(format!("proof.json is not valid: {e}")),
@@ -210,26 +268,47 @@ pub fn verify_json(proof_json: &str, statement_json: Option<&str>) -> VerifyRepo
         },
         None => pf.statement.clone(),
     };
-    verify_file(&pf, &statement)
+    verify_file_with(&pf, &statement, opts)
 }
 
 pub fn verify_file(pf: &ProofFile, statement: &Value) -> VerifyReport {
-    let mut rep = match verify_inner(pf, statement, true) {
-        Ok(bits) => VerifyReport {
-            ok: true,
-            reason: match pf.kind.as_str() {
-                "reserves" => "valid: spoke supplies sum to no more than the hub custody balance".into(),
-                tree::KIND_CARD => {
-                    "valid: the float wallet covers the sum of all card balances in the committed tree".into()
-                }
-                _ => "valid: each chain's total is the exact sum of the vault balances in the committed tree".into(),
-            },
-            kind: None,
-            statement_hash: None,
-            security_bits: Some(bits),
-            sample: None,
-        },
-        Err(e) => VerifyReport::fail(e),
+    verify_file_with(pf, statement, VerifyOptions::default())
+}
+
+pub fn verify_file_with(pf: &ProofFile, statement: &Value, opts: VerifyOptions) -> VerifyReport {
+    let mut rep = match verify_inner(pf, statement, true, opts) {
+        Ok(bits) => {
+            let legacy = pf.version == LEGACY_FORMAT_VERSION;
+            let what = match pf.kind.as_str() {
+                "reserves" => "spoke supplies sum to no more than the hub custody balance",
+                tree::KIND_CARD => "the float wallet covers the sum of all card balances in the committed tree",
+                _ => "each chain's total is the exact sum of the vault balances in the committed tree",
+            };
+            VerifyReport {
+                ok: true,
+                reason: if legacy {
+                    format!(
+                        "valid (legacy version-1 proof, {} proven bits, below the {} proven-bit floor of current proofs): {what}",
+                        bits.proven, MIN_PROVEN_SECURITY
+                    )
+                } else {
+                    format!("valid: {what}")
+                },
+                kind: None,
+                statement_hash: None,
+                security_bits: Some(bits.proven),
+                proven_bits: Some(bits.proven),
+                conjectured_bits: Some(bits.conjectured),
+                format_version: Some(pf.version),
+                legacy: Some(legacy),
+                sample: None,
+            }
+        }
+        Err(e) => {
+            let mut r = VerifyReport::fail(e);
+            r.format_version = Some(pf.version);
+            r
+        }
     };
     rep.kind = Some(pf.kind.clone());
     rep.statement_hash = statement_hash(statement).ok().map(hex::encode);
@@ -239,28 +318,58 @@ pub fn verify_file(pf: &ProofFile, statement: &Value) -> VerifyReport {
 
 /// Runs only the STARK check, skipping the plain-integer pre-check of the reserves numbers.
 #[doc(hidden)]
-pub fn verify_stark_only(pf: &ProofFile, statement: &Value) -> Result<u32, String> {
-    verify_inner(pf, statement, false)
+pub fn verify_stark_only(pf: &ProofFile, statement: &Value) -> Result<Bits, String> {
+    verify_inner(pf, statement, false, VerifyOptions::default())
 }
 
-fn verify_inner(pf: &ProofFile, statement: &Value, precheck: bool) -> Result<u32, String> {
+fn bits_of<H: winter_crypto::Hasher>(proof: &Proof) -> Bits {
+    let p = proof.proven_security::<H>();
+    Bits {
+        proven: p.ldr_bits().max(p.udr_bits()),
+        conjectured: proof.conjectured_security::<H>().bits(),
+    }
+}
+
+fn verify_inner(
+    pf: &ProofFile,
+    statement: &Value,
+    precheck: bool,
+    opts: VerifyOptions,
+) -> Result<Bits, String> {
     if pf.format != FORMAT_NAME {
         return Err(format!("unknown format '{}'", pf.format));
     }
-    if pf.version != FORMAT_VERSION {
-        return Err(format!("unsupported format version {}", pf.version));
-    }
+    let legacy = match pf.version {
+        FORMAT_VERSION => false,
+        LEGACY_FORMAT_VERSION if opts.allow_legacy_v1 => true,
+        LEGACY_FORMAT_VERSION => {
+            return Err(format!(
+                "legacy version-1 proof: made with 32 queries, its proven security is below the \
+                 {MIN_PROVEN_SECURITY}-bit floor; ask for a version-2 proof (or verify with the legacy option)"
+            ))
+        }
+        v => return Err(format!("unsupported format version {v}")),
+    };
     let skind = statement.get("kind").and_then(Value::as_str).unwrap_or("");
     if skind != pf.kind {
-        return Err(format!("proof is '{}' but the statement is '{skind}'", pf.kind));
+        return Err(format!(
+            "proof is '{}' but the statement is '{skind}'",
+            pf.kind
+        ));
     }
     let h = statement_hash(statement)?;
     if hex::encode(h) != pf.statement_hash.to_lowercase() {
         return Err("statement does not match the proof's statement_hash".into());
     }
-    let bytes = B64.decode(pf.proof.trim()).map_err(|_| "proof is not valid base64")?;
+    let bytes = B64
+        .decode(pf.proof.trim())
+        .map_err(|_| "proof is not valid base64")?;
     let proof = Proof::from_bytes(&bytes).map_err(|e| format!("proof bytes are malformed: {e}"))?;
-    let min = AcceptableOptions::MinConjecturedSecurity(MIN_CONJECTURED_SECURITY);
+    let min = if legacy {
+        AcceptableOptions::MinConjecturedSecurity(LEGACY_MIN_CONJECTURED_SECURITY)
+    } else {
+        AcceptableOptions::MinProvenSecurity(MIN_PROVEN_SECURITY)
+    };
     match pf.kind.as_str() {
         "reserves" => {
             let s = reserves::parse_statement(statement)?;
@@ -275,7 +384,15 @@ fn verify_inner(pf: &ProofFile, statement: &Value, precheck: bool) -> Result<u32
             if proof.trace_info().length() != reserves::air::TRACE_LEN {
                 return Err("unexpected trace length".into());
             }
-            let bits = proof.conjectured_security::<H128>().bits();
+            let want_ext = if legacy {
+                FieldExtension::None
+            } else {
+                FieldExtension::Quadratic
+            };
+            if proof.options().field_extension() != want_ext {
+                return Err("reserves proofs must use the quadratic field extension".into());
+            }
+            let bits = bits_of::<H128>(&proof);
             let pi = reserves::public_inputs(h, &vals);
             winter_verifier::verify::<
                 reserves::air::ReservesAir,
@@ -296,10 +413,13 @@ fn verify_inner(pf: &ProofFile, statement: &Value, precheck: bool) -> Result<u32
             if proof.options().field_extension() != FieldExtension::Cubic {
                 return Err("tree proofs must use the cubic field extension".into());
             }
-            let bits = proof.conjectured_security::<H64>().bits();
-            winter_verifier::verify::<tree::air::TreeAir, H64, DefaultRandomCoin<H64>, MerkleTree<H64>>(
-                proof, pi, &min,
-            )
+            let bits = bits_of::<H64>(&proof);
+            winter_verifier::verify::<
+                tree::air::TreeAir,
+                H64,
+                DefaultRandomCoin<H64>,
+                MerkleTree<H64>,
+            >(proof, pi, &min)
             .map_err(|e| format!("STARK verification failed: {e}"))?;
             Ok(bits)
         }
@@ -309,8 +429,16 @@ fn verify_inner(pf: &ProofFile, statement: &Value, precheck: bool) -> Result<u32
 
 /// Checks a user's inclusion file against a proof file (or a bare statement). Verify the
 /// proof as well: this only shows the leaf is in the tree the statement names.
-pub fn check_inclusion_json(proof_or_statement_json: &str, inclusion_json: &str) -> tree::InclusionReport {
-    let fail = |r: String| tree::InclusionReport { ok: false, reason: r, index: None, value: None };
+pub fn check_inclusion_json(
+    proof_or_statement_json: &str,
+    inclusion_json: &str,
+) -> tree::InclusionReport {
+    let fail = |r: String| tree::InclusionReport {
+        ok: false,
+        reason: r,
+        index: None,
+        value: None,
+    };
     let v: Value = match serde_json::from_str(proof_or_statement_json) {
         Ok(v) => v,
         Err(e) => return fail(format!("proof or statement is not valid JSON: {e}")),
