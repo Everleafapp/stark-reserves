@@ -186,8 +186,8 @@ mod tests {
         let leaves: Vec<Digest> =
             (0..8u64).map(|i| hash8(TAG_CARD_LEAF, [Felt::new(i); 8])).collect();
         let t = Tree::new(leaves.clone());
-        for i in 0..8 {
-            assert_eq!(root_from_path(leaves[i], i as u64, &t.path(i)), t.root());
+        for (i, leaf) in leaves.iter().enumerate() {
+            assert_eq!(root_from_path(*leaf, i as u64, &t.path(i)), t.root());
         }
         assert_ne!(root_from_path(leaves[1], 0, &t.path(0)), t.root());
     }

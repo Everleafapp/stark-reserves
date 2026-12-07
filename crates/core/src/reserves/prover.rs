@@ -29,9 +29,9 @@ pub fn build_trace(hub: u128, spokes: &[u128]) -> TraceTable<BaseElement> {
     // honest slack; a cheater has nothing better than the low bits of the wrapped value
     let slack = hub.wrapping_sub(sum);
     let mut b = vec![BaseElement::ZERO; n];
-    for j in ZERO_ROWS..n - 1 {
+    for (j, bj) in b.iter_mut().enumerate().take(n - 1).skip(ZERO_ROWS) {
         let bit = (slack >> (n - 2 - j)) & 1;
-        b[j] = BaseElement::new(bit);
+        *bj = BaseElement::new(bit);
     }
     let mut r = vec![BaseElement::ZERO; n];
     for j in 0..n - 1 {
