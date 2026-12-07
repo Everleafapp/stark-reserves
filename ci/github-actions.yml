@@ -15,12 +15,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
       - name: Build
         run: cargo build --release
       - name: Tests (AIRs, cheating provers, binding, constraint coverage)
         run: cargo test --release
       - name: Sample proofs still verify
         run: for f in examples/*.proof.json; do ./target/release/stark-reserves verify --proof "$f"; done
+      - name: Version-1 proofs are refused, and verify only with --allow-legacy-v1
+        run: |
+          for f in crates/core/tests/fixtures/v1/*.proof.json; do
+            if ./target/release/stark-reserves verify --proof "$f"; then exit 1; fi
+            ./target/release/stark-reserves verify --proof "$f" --allow-legacy-v1
+          done
 
   wasm:
     name: wasm verifier
