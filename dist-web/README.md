@@ -15,13 +15,17 @@ A ready-to-serve copy of the browser verifier and the sample proofs. Rebuild wit
 | `SHA256SUMS` | checksums of the above |
 
 ```js
-import init, { verify, checkInclusion, version } from "/proofs/stark_reserves_wasm.js";
+import init, { verify, verifyLegacy, checkInclusion, version } from "/proofs/stark_reserves_wasm.js";
 await init();                                   // or init("/proofs/stark_reserves_wasm_bg.wasm")
 
 const proof = await fetch("/proofs/card-float.sample.proof.json").then((r) => r.text());
 const r = verify(proof, "");                    // "" = use the statement inside the proof
 // r = { ok: boolean, reason: string, kind: "reserves" | "card-float" | "vault-totals",
-//       statement_hash: string, security_bits: number, sample: boolean }
+//       statement_hash: string, security_bits: number, proven_bits: number,
+//       conjectured_bits: number, format_version: 2, legacy: false, sample: boolean }
+// security_bits == proven_bits: proven security recomputed from the proof bytes (>= 100).
+// conjectured_bits is informational only; do not display it as the security level.
+// Version-1 proofs (made before 0.2.0) are refused by verify(); verifyLegacy() checks them as made.
 
 const inc = await fetch("/proofs/card-float.sample.inclusion.json").then((r) => r.text());
 const i = checkInclusion(proof, inc);

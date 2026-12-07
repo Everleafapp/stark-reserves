@@ -9,9 +9,18 @@ export function checkInclusion(proof_or_statement_json: string, inclusion_json: 
 
 /**
  * Verifies a proof.json (text) against a statement (text, or "" for the embedded statement).
- * Returns `{ ok, reason, kind?, statement_hash?, security_bits?, sample? }`.
+ * Returns `{ ok, reason, kind?, statement_hash?, security_bits?, proven_bits?, conjectured_bits?,
+ * format_version?, legacy?, sample? }`. `security_bits` is the proof's **proven** security,
+ * recomputed from the proof bytes; `conjectured_bits` is informational only.
+ * Legacy version-1 proofs are refused (use `verifyLegacy` to check one as it was made).
  */
 export function verify(proof_json: string, statement_json: string): any;
+
+/**
+ * Like `verify`, but also accepts legacy version-1 proofs (32 queries, below 100 proven bits).
+ * The result then has `legacy: true` and the reason says the proof is below the floor.
+ */
+export function verifyLegacy(proof_json: string, statement_json: string): any;
 
 /**
  * Same as `verify` but returns the result as a JSON string.
@@ -29,6 +38,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly checkInclusion: (a: number, b: number, c: number, d: number) => any;
     readonly verify: (a: number, b: number, c: number, d: number) => any;
+    readonly verifyLegacy: (a: number, b: number, c: number, d: number) => any;
     readonly verifyToString: (a: number, b: number, c: number, d: number) => [number, number];
     readonly version: () => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;

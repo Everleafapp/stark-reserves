@@ -25,7 +25,10 @@ export function checkInclusion(proof_or_statement_json, inclusion_json) {
 
 /**
  * Verifies a proof.json (text) against a statement (text, or "" for the embedded statement).
- * Returns `{ ok, reason, kind?, statement_hash?, security_bits?, sample? }`.
+ * Returns `{ ok, reason, kind?, statement_hash?, security_bits?, proven_bits?, conjectured_bits?,
+ * format_version?, legacy?, sample? }`. `security_bits` is the proof's **proven** security,
+ * recomputed from the proof bytes; `conjectured_bits` is informational only.
+ * Legacy version-1 proofs are refused (use `verifyLegacy` to check one as it was made).
  * @param {string} proof_json
  * @param {string} statement_json
  * @returns {any}
@@ -43,6 +46,29 @@ export function verify(proof_json, statement_json) {
         throw e;
     }
     const ret = wasm.verify(ptr0, len0, ptr1, len1);
+    return ret;
+}
+
+/**
+ * Like `verify`, but also accepts legacy version-1 proofs (32 queries, below 100 proven bits).
+ * The result then has `legacy: true` and the reason says the proof is below the floor.
+ * @param {string} proof_json
+ * @param {string} statement_json
+ * @returns {any}
+ */
+export function verifyLegacy(proof_json, statement_json) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(proof_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(statement_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.verifyLegacy(ptr0, len0, ptr1, len1);
     return ret;
 }
 
@@ -95,7 +121,7 @@ export function version() {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
-        __wbg_parse_37556f69839b5ea0: function(arg0, arg1) {
+        __wbg_parse_83bc052de05b2dfd: function(arg0, arg1) {
             const ret = JSON.parse(getStringFromWasm0(arg0, arg1));
             return ret;
         },
