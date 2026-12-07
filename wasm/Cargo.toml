@@ -1,0 +1,16 @@
+[package]
+name = "stark-reserves-wasm"
+description = "In-browser verifier for Everleaf reserve, card float and vault total proofs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+stark-reserves-core = { path = "../crates/core", default-features = false, features = ["std"] }
+wasm-bindgen = "0.2"
+serde_json.workspace = true
