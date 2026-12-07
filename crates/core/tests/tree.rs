@@ -154,3 +154,26 @@ fn tampered_proof_bytes_fail() {
     pf.proof = base64::engine::general_purpose::STANDARD.encode(&b);
     assert!(!verify_file(&pf, &st).ok);
 }
+
+#[test]
+fn block_hashes_anchor_the_vault_statement() {
+    let mut vb = sample::vault_balances(3, 9);
+    for (i, c) in vb.chains.iter_mut().enumerate() {
+        c.block_hash = Some(format!("0x{:064x}", i + 1));
+    }
+    let mut rng = sample::Rng::new(11);
+    let tf = tree::vault_tree(&vb, 0, &mut || rng.salt()).unwrap();
+    let st = tree::vault_statement(&tf, "2026-12-07T12:00:00Z", true, None).unwrap();
+    assert_eq!(st["chains"][0]["block_hash"], format!("0x{:064x}", 1));
+    let pf = prove_tree(&tf, &st).expect("prove");
+    assert!(verify_file(&pf, &st).ok);
+    // the same numbers at another block hash: the statement hash changes and the proof no longer fits
+    let mut moved = st.clone();
+    moved["chains"][0]["block_hash"] = format!("0x{:064x}", 99).into();
+    let r = verify_json(&serde_json::to_string(&pf).unwrap(), Some(&moved.to_string()));
+    assert!(!r.ok, "{}", r.reason);
+    // a malformed block hash is refused before any proving
+    let mut bad = st.clone();
+    bad["chains"][1]["block_hash"] = "0x1234".into();
+    assert!(prove_tree(&tf, &bad).is_err());
+}
