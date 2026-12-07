@@ -25,7 +25,7 @@ fn card_float_proof_verifies_and_every_user_finds_their_leaf() {
     let (tf, st) = card(20, 1, 1_000_000);
     assert_eq!(tf.depth, 5);
     let pf = prove_tree(&tf, &st).expect("prove");
-    assert!(pf.security.conjectured_bits >= 100, "bits {}", pf.security.conjectured_bits);
+    assert!(pf.security.proven_bits >= 100, "proven bits {}", pf.security.proven_bits);
     let js = serde_json::to_string(&pf).unwrap();
     let r = verify_json(&js, None);
     assert!(r.ok, "{}", r.reason);

@@ -1,0 +1,21 @@
+{
+  "format": "everleaf-inclusion",
+  "version": 1,
+  "kind": "vault-totals",
+  "root": "b602b931625a81fbeff3f955b998784f091ce89c9c5cf04b576cbb9d123e0a3a",
+  "depth": 6,
+  "index": 1,
+  "id": "elysium:0xd1a8fda18d425f3de66cc6396c09a4d918acfddb",
+  "slot": 0,
+  "chain": "elysium",
+  "value_units": "163540000",
+  "salt": "b97795fd70c3417d3766f716a0c97591",
+  "path": [
+    "92308afd7d277c827d450eb086871ce2c411db4476102229db9c4d8302e578e1",
+    "013488303a3a84ad96fde37dd3572576ad5f62887840b938d420f422bf735405",
+    "9494b55b60c16a75e505a1cc0be5fbc9b2186ab1f176dded640a79bc49ea4b32",
+    "4d3fca56dbf707cb663edbb3c47de2ae746eed0db866afe46355312d4ffdc5ac",
+    "e1bcd425b5420649240e44e1ec726eaeca385fc8949a0058d0facbe83033fb1f",
+    "d45c761f62a7485e8cc93806b4e71a76af4f92b440ecfb6b63d6a90929a8e3c5"
+  ]
+}

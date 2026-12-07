@@ -4,7 +4,7 @@ use stark_reserves_core::{sample, prove_reserves, prove_reserves_unchecked, veri
 fn honest_reserves_proof_verifies() {
     let st = sample::reserves_statement(14, 1, 0);
     let pf = prove_reserves(&st).expect("prove");
-    assert!(pf.security.conjectured_bits >= 100, "bits {}", pf.security.conjectured_bits);
+    assert!(pf.security.proven_bits >= 100, "proven bits {}", pf.security.proven_bits);
     let js = serde_json::to_string(&pf).unwrap();
     let r = verify_json(&js, None);
     assert!(r.ok, "{}", r.reason);
