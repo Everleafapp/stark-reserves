@@ -1,0 +1,18 @@
+[package]
+name = "stark-reserves"
+description = "Command-line prover and verifier for Everleaf reserve, card float and vault total proofs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "stark-reserves"
+path = "src/main.rs"
+
+[dependencies]
+stark-reserves-core = { path = "../core", features = ["concurrent"] }
+serde_json.workspace = true
+serde.workspace = true
+hex.workspace = true

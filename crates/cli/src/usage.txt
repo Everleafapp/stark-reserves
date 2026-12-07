@@ -1,0 +1,25 @@
+stark-reserves: STARK proofs of reserves, card float and vault totals (beta, not audited)
+
+Usage:
+  stark-reserves verify --proof proof.json [--statement statement.json]      any kind
+
+  stark-reserves reserves prove  --input statement.json --out proof.json
+  stark-reserves reserves sample --out statement.json [--spokes 10] [--seed 1] [--short-by 0]
+
+  stark-reserves card tree       --balances balances.json --out tree.private.json [--min-depth D]
+  stark-reserves card statement  --tree tree.private.json --float float.json --out statement.json
+                                 [--currency USD] [--observed-at ISO] [--sample] [--note TEXT]
+  stark-reserves card prove      --tree tree.private.json --statement statement.json --out proof.json
+
+  stark-reserves vaults tree      --vaults vaults.json --out tree.private.json [--min-depth D]
+  stark-reserves vaults statement --tree tree.private.json --out statement.json
+                                  [--observed-at ISO] [--sample] [--note TEXT]
+  stark-reserves vaults prove     --tree tree.private.json --statement statement.json --out proof.json
+
+  stark-reserves inclusion make  --tree tree.private.json --id ID --out inclusion.json
+  stark-reserves inclusion check --proof proof.json --inclusion inclusion.json
+
+  stark-reserves sample [--out-dir examples] [--seed 1]    all three sample proofs (SAMPLE data)
+
+Files named *.private.json hold every balance and salt: never publish them.
+Formats: FORMAT.md.
