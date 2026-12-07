@@ -1,0 +1,27 @@
+[package]
+name = "stark-reserves-core"
+description = "STARK proofs of reserves, card float and vault totals (Winterfell, hash-based, no trusted setup)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+default = ["prover", "std"]
+std = ["winter-air/std", "winter-crypto/std", "winter-math/std", "winter-utils/std", "winter-verifier/std"]
+prover = ["dep:winter-prover", "std", "winter-prover/std"]
+concurrent = ["prover", "winter-prover/concurrent"]
+
+[dependencies]
+winter-air.workspace = true
+winter-crypto.workspace = true
+winter-math.workspace = true
+winter-utils.workspace = true
+winter-verifier.workspace = true
+winter-prover = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+hex.workspace = true
+blake3.workspace = true
