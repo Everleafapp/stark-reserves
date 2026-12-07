@@ -1,0 +1,22 @@
+{
+  "format": "everleaf-inclusion",
+  "version": 1,
+  "kind": "card-float",
+  "root": "4f6be0c3cba7dd34d56ad38ed47d24106904d27b47a17c6932d4aa06cb4311f9",
+  "depth": 8,
+  "index": 42,
+  "id": "sample-user-0042",
+  "slot": 0,
+  "value_units": "923790000",
+  "salt": "45d69bf80b993bf0e61d204cd83c7e60",
+  "path": [
+    "3e874b12f19d7c36ffec9cf53a808399113cb2fdbdf32fddd8d5bdf79e0196a0",
+    "c81f18e0dd1652fa930eceeaf27bbefba3d9527f92ba5f9e8b35ca6da7298bfe",
+    "6ff27a4c8fc45e0d962e9dc168b6d6d3b4778a68881d14a6f43ad168f2ef4081",
+    "4b21ae82d78c66c24a1f4d90eb244fb69d532d17c50087de981f862b9db0875f",
+    "b8f6bff76bb9f88b9cda999de17bae60ad76869a185fd0f9cf4f856d9818a504",
+    "ea6ca34cbce981e75eb369c7ababb36120f4740547ae8ee531b59dca53888aef",
+    "3313e7346ef6f6f1cdf5924e544ecaf166985588489a8873ff30d1a091be76f0",
+    "ce709d44fafe3766debf67f6bdc3b910f243f6788b5920560e1c6ab0457215c8"
+  ]
+}
