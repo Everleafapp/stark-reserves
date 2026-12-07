@@ -26,21 +26,38 @@ Hash-based and transparent: no trusted setup, no elliptic curves, no pairings.
 | Setup | none: all randomness comes from hashing (Fiat-Shamir) | trusted setup ceremony |
 | Security rests on | collision resistance of hash functions (BLAKE3, Rescue-Prime) | elliptic-curve discrete log / pairings |
 | Quantum computers | no known attack beyond generic speedups on hashing | broken by Shor's algorithm |
-| Proof size | 17–120 KB | ≈ 200 bytes – 1 KB |
+| Proof size | 36–220 KB | ≈ 200 bytes – 1 KB |
 
 Hash-based proofs are believed to resist known quantum attacks; nobody can prove a future attack impossible.
 
 ## Security level
 
-All proofs use 32 FRI queries, blowup 8, 16 grinding bits and BLAKE3-256 for the proof's own commitments:
+Proofs made by this version (proof.json format version 2) use 64 FRI queries, blowup 8, 16 grinding bits and
+BLAKE3-256 for the proof's own commitments:
 
-* **111 bits conjectured security** (Winterfell's estimate under the standard FRI conjecture, ethSTARK eprint
-  2021/582). The verifiers reject anything below **100 bits**.
-* **63 bits proven security** (Winterfell's list-decoding-regime bound). Reaching 100 proven bits needs about
-  2.5× the queries and proof size; we follow common practice and target the conjectured level.
-* Fields: `reserves` uses a 128-bit prime field; `card-float` and `vault-totals` use the 64-bit Goldilocks field
-  with a cubic extension (192-bit challenges). The balance trees hash with Rescue-Prime (Rp64_256), so the same
-  hash can be checked inside the STARK.
+* **111 bits proven security** for every sample proof (110 at the largest tree, depth 14). This is Winterfell's
+  round-by-round soundness bound in the list-decoding regime (ePrint 2024/1553, Theorem 2), which rests on proven
+  proximity results up to the Johnson bound. It is recomputed from the parameters inside the proof bytes, and the
+  verifiers reject any version-2 proof below **100 proven bits**.
+* **Why not the conjectured figure.** Version 0.1.0 used 32 queries and was gated on Winterfell's *conjectured*
+  estimate (111 bits, ethSTARK ePrint 2021/582, Conjecture 1); its proven level was 63 bits. Conjectured figures
+  of this kind assume FRI proximity gaps hold up to list-decoding capacity. That assumption was shown false in
+  late 2025 and 2026:
+  * Crites and Stewart, *On Reed–Solomon Proximity Gaps Conjectures*, ePrint 2025/2046 (Nov 2025);
+  * Diamond and Gruen, *On the Distribution of the Distances of Random Words*, ePrint 2025/2010 (Oct 2025);
+  * Krachun, Kazanin and Haböck, *Failure of proximity gaps close to capacity*, ePrint 2026/782 (Apr 2026).
+
+  None of them gives an attack on these proofs, but a figure that rests on a disproved conjecture is not a
+  security claim. The conjectured estimate is still written into each proof as `conjectured_bits`, for
+  information only (it is capped at 128 bits by the hash).
+* The proven level comes at a cost: proofs are about twice as large and take about 1.3–1.6× as long to prove as in
+  0.1.0 (measured below).
+* Fields: `reserves` uses a 128-bit prime field with a quadratic extension (256-bit challenges; without the
+  extension the proven bound stops at about 92 bits); `card-float` and `vault-totals` use the 64-bit Goldilocks
+  field with a cubic extension (192-bit challenges). The balance trees hash with Rescue-Prime (Rp64_256), so the
+  same hash can be checked inside the STARK.
+* Version-1 proofs are refused by default. `stark-reserves verify --allow-legacy-v1` (or `verifyLegacy()` in the
+  browser) checks one as it was made, and the answer says it is below the 100 proven-bit floor.
 
 ## What is proven, exactly
 
@@ -90,7 +107,7 @@ zero-knowledge**. Precisely:
   power-of-two tree size), and, for `card-float`, the total. A leaf is a hash of the balance with a 128-bit random
   salt; a path reveals only sibling hashes.
 * **Revealed**: the root, the tree depth, the float balance or the per-chain totals, and the statement.
-* **Leaked by the proof itself**: the proof opens the trace's low-degree extension at 32 query points and at
+* **Leaked by the proof itself**: the proof opens the trace's low-degree extension at 64 query points and at
   two out-of-domain points. Each opening is a linear combination of a whole trace column (all balances, salts and
   hash states), not a single value, and there are far fewer equations than unknowns, but no theorem says nothing
   can be learned. Treat the card proof as "balances not published", not "balances provably secret".
@@ -139,7 +156,8 @@ python3 -m http.server     # then open http://localhost:8000/wasm/verify.html
 import init, { verify, checkInclusion } from "./stark_reserves_wasm.js";
 await init();
 const r = verify(proofJsonText, "");            // "" = the statement inside the proof
-// { ok, reason, kind, statement_hash, security_bits, sample }
+// { ok, reason, kind, statement_hash, security_bits (= proven_bits), proven_bits, conjectured_bits,
+//   format_version, legacy, sample }
 const i = checkInclusion(proofJsonText, inclusionJsonText);
 // { ok, reason, index, value }
 ```
@@ -150,22 +168,25 @@ WASM file is 600 KB (225 KB gzipped).
 ## Measured
 
 Intel Core i9-9980HK (8 cores, 2019 MacBook Pro), release build, `cargo run --release --example bench -- 12`,
-2026-12-07:
+2026-12-07, version 0.2.0 (64 queries):
 
 | proof | input | trace | prove | verify (native) | proof bytes |
 |---|---|---|---|---|---|
-| reserves | 1 spoke | 4×128 | 0.007 s | 0.9 ms | 17,542 |
-| reserves | 10 spokes | 4×128 | 0.007 s | 0.9 ms | 18,315 |
-| card-float | 15 users (depth 4) | 38×1,024 | 0.02 s | 0.9 ms | 50,233 |
-| card-float | 63 users (depth 6) | 38×4,096 | 0.06 s | 1.1 ms | 63,325 |
-| card-float | 255 users (depth 8) | 38×32,768 | 0.41 s | 1.5 ms | 86,760 |
-| card-float | 1,023 users (depth 10) | 38×131,072 | 1.75 s | 1.9 ms | 99,602 |
-| card-float | 4,095 users (depth 12) | 38×524,288 | 7.31 s | 4.6 ms | 117,236 |
-| vault-totals | 42 vaults, 10 chains (depth 6) | 56×4,096 | 0.11 s | 1.7 ms | 69,531 |
-| vault-totals | 110 vaults, 10 chains (depth 7) | 56×8,192 | 0.19 s | 1.7 ms | 75,203 |
+| reserves | 1 spoke | 4×128 | 0.011 s | 1.8 ms | 36,172 |
+| reserves | 10 spokes | 4×128 | 0.011 s | 2.0 ms | 37,876 |
+| card-float | 15 users (depth 4) | 38×1,024 | 0.03 s | 2.2 ms | 85,635 |
+| card-float | 63 users (depth 6) | 38×4,096 | 0.09 s | 2.6 ms | 113,627 |
+| card-float | 255 users (depth 8) | 38×32,768 | 0.54 s | 4.8 ms | 156,170 |
+| card-float | 1,023 users (depth 10) | 38×131,072 | 2.40 s | 4.8 ms | 180,742 |
+| card-float | 4,095 users (depth 12) | 38×524,288 | 9.86 s | 6.0 ms | 219,043 |
+| vault-totals | 42 vaults, 10 chains (depth 6) | 56×4,096 | 0.11 s | 6.0 ms | 124,543 |
+| vault-totals | 110 vaults, 10 chains (depth 7) | 56×8,192 | 0.26 s | 3.8 ms | 136,108 |
 
-In WASM (Node 24, same machine, `node wasm/test/bench.mjs`): reserves 2.4 ms, card float (255 users) 5.3 ms,
-vault totals 3.9 ms per verify. The tree AIR allows depth up to 14 (16,383 accounts); proving time grows about
+For comparison, 0.1.0 (32 queries, 63 proven bits) measured on the same machine: reserves 17,542 bytes,
+card float depth 12 in 7.31 s and 117,236 bytes.
+
+In WASM (Node 24, same machine, `node wasm/test/bench.mjs`): reserves 6.7 ms, card float (255 users) 13.6 ms,
+vault totals 10.5 ms per verify. The tree AIR allows depth up to 14 (16,383 accounts); proving time grows about
 4× per two levels.
 
 ## Tests

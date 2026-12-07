@@ -1,4 +1,4 @@
-# proof.json format (version 1)
+# proof.json format (version 2)
 
 Every proof is one JSON file. The same format is used for every kind of proof
 (`reserves`, `card-float`, `vault-totals`). Examples: [`examples/`](examples/).
@@ -6,32 +6,42 @@ Every proof is one JSON file. The same format is used for every kind of proof
 ```jsonc
 {
   "format": "everleaf-stark-proof",        // always this string
-  "version": 1,                             // format version
+  "version": 2,                             // format version (1 = legacy, see below)
   "kind": "reserves",                       // "reserves" | "card-float" | "vault-totals"
   "scheme": "STARK (Winterfell 0.13.1: FRI + DEEP-ALI, Fiat-Shamir), no trusted setup",
-  "field": "f128: p = 2^128 - 45*2^40 + 1, no extension",   // tree proofs: Goldilocks, cubic extension
+  "field": "f128: p = 2^128 - 45*2^40 + 1, quadratic extension",   // tree proofs: Goldilocks, cubic extension
   "hash": "BLAKE3-256",                     // Merkle commitments + Fiat-Shamir
   "security": {
-    "conjectured_bits": 111,                // computed by Winterfell from the proof's own options
-    "proven_bits": 63,                      // list-decoding regime, Winterfell's estimate
-    "queries": 32, "blowup": 8, "grinding_bits": 16,
+    "proven_bits": 111,                     // max(proven_ldr_bits, proven_udr_bits): the gating number
+    "proven_ldr_bits": 111,                 // list-decoding regime (Johnson bound), ePrint 2024/1553 Thm 2
+    "proven_udr_bits": 68,                  // unique-decoding regime, ePrint 2024/1553 Thm 3
+    "conjectured_bits": 128,                // information only (ethSTARK Conjecture 1, capped by the hash)
+    "queries": 64, "blowup": 8, "grinding_bits": 16,
     "fri_folding": 8, "fri_remainder_max_degree": 31
   },
   "statement_hash": "0bb7…8561",            // hex BLAKE3-256 of the canonical statement JSON
   "statement": { … },                       // embedded copy of the statement (see below)
   "public_inputs": { … },                   // informational only, never trusted by a verifier
   "proof": "base64…",                       // Winterfell proof bytes, standard base64 with padding
-  "proof_bytes": 17512,                     // length of the decoded proof bytes
+  "proof_bytes": 37876,                     // length of the decoded proof bytes
   "trace": { "width": 4, "length": 128 },
   "created_at": "2026-12-05T12:00:00Z",
-  "prover": "stark-reserves 0.1.0"
+  "prover": "stark-reserves 0.2.0"
 }
 ```
 
 `security`, `public_inputs`, `trace`, `scheme`, `field` and `hash` are descriptive. A verifier
 re-derives everything it relies on from the **statement** and the **proof bytes**: the
-security level is recomputed from the parameters inside the proof bytes, and proofs below
-**100 bits** conjectured security are rejected.
+proven security level is recomputed from the parameters inside the proof bytes, and proofs below
+**100 bits proven security** are rejected.
+
+### Version 1 (legacy)
+
+Made by 0.1.0: the same layout without `proven_ldr_bits` / `proven_udr_bits`, 32 queries, `reserves` without a
+field extension, and `proven_bits` = 63. Version 1 was gated on conjectured security (100 bits), a figure that
+rests on the FRI proximity-gap conjecture disproved in 2025 (ePrint 2025/2046, 2025/2010). Verifiers refuse
+version-1 files unless legacy verification is asked for explicitly; the answer then says the proof is below the
+100 proven-bit floor.
 
 ## Statement hash
 

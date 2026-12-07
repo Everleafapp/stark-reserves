@@ -18,8 +18,10 @@ are sample data.
 - A valid `vault-totals` proof shows each published total is the exact sum of one committed list of vault
   balances. It does not show the list matches the chain; vault balances are public, so anyone can re-read them.
 - The proofs are **not formally zero-knowledge** (Winterfell has no ZK mode); see the README.
-- The verifiers reject proofs below 100 bits of conjectured security. Proven security under Winterfell's
-  list-decoding bound is 63 bits.
+- The verifiers reject version-2 proofs below **100 bits of proven security** (Winterfell's list-decoding bound,
+  recomputed from the proof bytes); current proofs have 110–111. Conjectured figures are not used as a gate: the
+  proximity-gap conjecture behind them was disproved (ePrint 2025/2046, 2025/2010, 2026/782; see the README).
+  Version-1 proofs (63 proven bits) are refused unless the caller asks for legacy verification.
 
 ## Operator duties
 

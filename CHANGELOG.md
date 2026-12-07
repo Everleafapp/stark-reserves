@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-07)
+
+### Security
+
+- **The verifier now gates on proven security, not conjectured security.** The figure published with 0.1.0
+  (111 bits) was Winterfell's conjectured estimate; the conjecture family it rests on (FRI proximity gaps up to
+  capacity) was disproved in 2025 (ePrint 2025/2046, 2025/2010; also 2026/782). 0.1.0 proofs had 63 proven bits.
+- Proof parameters raised from 32 to 64 FRI queries; `reserves` now uses the quadratic extension of its 128-bit
+  field. Every proof now has 110–111 proven bits; the verifiers refuse version-2 proofs below 100 proven bits.
+- proof.json format version 2: `security.proven_bits` is the gating number (with `proven_ldr_bits` and
+  `proven_udr_bits`); `conjectured_bits` stays as information only.
+- Version-1 proofs are refused by default; `--allow-legacy-v1` (CLI) and `verifyLegacy()` (WASM) check one as it
+  was made and say it is below the floor.
+- Proofs are about twice as large (reserves 36 KB, card float depth 12 219 KB) and proving takes about 1.3–1.6× as
+  long; measured numbers in the README. Sample proofs and `dist-web/` rebuilt.
+
+## 0.1.0
 
 First public version.
 
